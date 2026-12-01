@@ -297,9 +297,14 @@ table.g{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
 #toasts{position:fixed;right:18px;bottom:18px;z-index:200;display:flex;flex-direction:column;gap:8px}
 .toast{background:#13213f;color:#fff;padding:12px 16px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.2);font-size:13.5px;max-width:360px;display:flex;gap:10px;align-items:flex-start;animation:pop .16s}
 .toast.ok{background:#12804c}.toast.err{background:#c0262b}
-#busy{position:fixed;inset:0;z-index:150;background:radial-gradient(circle at 50% 38%,#2f7bf0 0,#1a4fb8 38%,#0b2257 100%);display:flex;align-items:center;justify-content:center;padding:24px;color:#fff;overflow:hidden;animation:pudar .2s ease-out}
-#busy::before,#busy::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.06);pointer-events:none}
-#busy::before{width:520px;height:520px;top:-180px;left:-160px}#busy::after{width:380px;height:380px;bottom:-140px;right:-100px}
+#busy{position:fixed;inset:0;z-index:150;background:radial-gradient(circle at 50% 38%,rgba(47,123,240,.80) 0,rgba(26,79,184,.84) 38%,rgba(11,34,87,.90) 100%);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:24px;color:#fff;overflow:hidden;animation:pudar .2s ease-out}
+#busy::before,#busy::after{content:"";position:absolute;border-radius:50%;pointer-events:none}
+#busy::before{width:520px;height:520px;top:-180px;left:-160px;background:radial-gradient(circle,rgba(120,180,255,.22),rgba(255,255,255,.04) 70%);animation:melayang1 9s ease-in-out infinite alternate}
+#busy::after{width:380px;height:380px;bottom:-140px;right:-100px;background:radial-gradient(circle,rgba(255,214,90,.16),rgba(255,255,255,.03) 70%);animation:melayang2 11s ease-in-out infinite alternate}
+@keyframes melayang1{to{transform:translate(90px,70px) scale(1.15)}}
+@keyframes melayang2{to{transform:translate(-80px,-60px) scale(1.2)}}
+#busy .ld-sinar{position:absolute;inset:-50%;background:conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,0) 0deg,rgba(255,255,255,.07) 20deg,rgba(255,255,255,0) 40deg,rgba(255,255,255,0) 90deg,rgba(255,255,255,.06) 110deg,rgba(255,255,255,0) 130deg,rgba(255,255,255,0) 180deg,rgba(255,255,255,.07) 200deg,rgba(255,255,255,0) 220deg,rgba(255,255,255,0) 270deg,rgba(255,255,255,.06) 290deg,rgba(255,255,255,0) 310deg);animation:putar 24s linear infinite;pointer-events:none}
+@keyframes putar{to{transform:rotate(360deg)}}
 @keyframes pudar{from{opacity:0}to{opacity:1}}
 #busy.selesai{pointer-events:none;opacity:0;transition:opacity .3s .08s}
 .ld-card{position:relative;z-index:1;width:100%;max-width:400px;display:flex;flex-direction:column;align-items:center;text-align:center}
@@ -330,7 +335,7 @@ table.g{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
 .ld-msg{margin-top:10px;max-width:380px;min-height:48px;font-size:15.5px;font-weight:500;color:#fff;opacity:.95;line-height:1.55}
 .ld-msg.muncul{animation:naik .45s ease-out both}
 .ld-inline{padding:40px 10px;text-align:center;color:var(--muted);font-weight:600;font-size:13.5px}
-@media (prefers-reduced-motion:reduce){.mx-scan,.mx-label::after,.logo-wrap,.logo-wrap *,.ld-bar i,.ld-logo::before,.ld-bintang span{animation:none!important}.ld-bintang span{opacity:.8}}
+@media (prefers-reduced-motion:reduce){.mx-scan,.mx-label::after,.logo-wrap,.logo-wrap *,.ld-bar i,.ld-logo::before,.ld-bintang span,#busy::before,#busy::after,#busy .ld-sinar{animation:none!important}.ld-bintang span{opacity:.8}}
 .spin{width:42px;height:42px;border:4px solid #d6e3f8;border-top-color:var(--primary);border-radius:50%;animation:sp 0.8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 .drop{border:2px dashed #c6d6ef;border-radius:14px;padding:26px;text-align:center;background:#f8fbff;cursor:pointer}
@@ -535,7 +540,7 @@ table.g{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
 
 <div id="print"></div>
 <div id="toasts"></div>
-<div id="busy" class="hidden" role="status" aria-live="polite"><div class="ld-card"><div class="ld-logo"><div class="ld-bintang"><span style="left:4%;top:18%;--u:20px;--d:1.6s;--t:0s"></span><span style="left:86%;top:6%;--u:16px;--d:1.9s;--t:0.5s"></span><span style="left:94%;top:52%;--u:22px;--d:1.5s;--t:1.1s"></span><span style="left:2%;top:64%;--u:14px;--d:2.1s;--t:0.8s"></span><span style="left:24%;top:0%;--u:12px;--d:1.7s;--t:1.4s"></span><span style="left:80%;top:82%;--u:15px;--d:1.8s;--t:0.3s"></span><span style="left:14%;top:86%;--u:12px;--d:2.2s;--t:1.7s"></span><span style="left:98%;top:28%;--u:12px;--d:1.6s;--t:0.9s"></span><span style="left:52%;top:-4%;--u:16px;--d:2s;--t:0.6s"></span><span style="left:-4%;top:40%;--u:18px;--d:1.9s;--t:1.5s"></span><span style="left:70%;top:-6%;--u:11px;--d:1.5s;--t:0.2s"></span><span style="left:44%;top:88%;--u:10px;--d:1.8s;--t:1s"></span></div><img id="ldLogo" alt="SIPANDA"></div><div class="ld-tag">Sistem Informasi Penilaian dan Absensi Siswa</div><div class="ld-bar"><i id="ldBar"></i></div><div class="ld-pct"><span id="ldPct">0</span><small>%</small></div><div class="ld-msg" id="ldMsg"></div></div></div>
+<div id="busy" class="hidden" role="status" aria-live="polite"><div class="ld-sinar"></div><div class="ld-card"><div class="ld-logo"><div class="ld-bintang"><span style="left:4%;top:18%;--u:20px;--d:1.6s;--t:0s"></span><span style="left:86%;top:6%;--u:16px;--d:1.9s;--t:0.5s"></span><span style="left:94%;top:52%;--u:22px;--d:1.5s;--t:1.1s"></span><span style="left:2%;top:64%;--u:14px;--d:2.1s;--t:0.8s"></span><span style="left:24%;top:0%;--u:12px;--d:1.7s;--t:1.4s"></span><span style="left:80%;top:82%;--u:15px;--d:1.8s;--t:0.3s"></span><span style="left:14%;top:86%;--u:12px;--d:2.2s;--t:1.7s"></span><span style="left:98%;top:28%;--u:12px;--d:1.6s;--t:0.9s"></span><span style="left:52%;top:-4%;--u:16px;--d:2s;--t:0.6s"></span><span style="left:-4%;top:40%;--u:18px;--d:1.9s;--t:1.5s"></span><span style="left:70%;top:-6%;--u:11px;--d:1.5s;--t:0.2s"></span><span style="left:44%;top:88%;--u:10px;--d:1.8s;--t:1s"></span></div><img id="ldLogo" alt="SIPANDA"></div><div class="ld-tag">Sistem Informasi Penilaian dan Absensi Siswa</div><div class="ld-bar"><i id="ldBar"></i></div><div class="ld-pct"><span id="ldPct">0</span><small>%</small></div><div class="ld-msg" id="ldMsg"></div></div></div>
 <script src="config.js"></script>
 <script>
 /* =====================================================================
@@ -2449,12 +2454,16 @@ async function vSuper(el) {
         '<div class="field hidden" id="skUw"><label class="lb">Link spreadsheet</label><input class="inp" id="skU" placeholder="https://docs.google.com/spreadsheets/d/..."><div class="hint">Boleh spreadsheet kosong; sheet SIPANDA dibuat otomatis.</div></div>' +
         '<div class="notice b">' + ic('bulb') + '<div>Sekolah baru mendapat akun admin dengan nama pengguna <b>NPSN sekolah</b> dan sandi <b>24434</b>. Minta operator sekolah segera mengganti sandi.</div></div>' :
         '<div class="field"><label class="lb">Ganti spreadsheet (opsional)</label><input class="inp" id="skU2" placeholder="Tempel link spreadsheet milik sekolah"><div class="hint">Kosongkan bila tidak diganti. Data di spreadsheet lama tidak ikut dipindah.</div></div>') +
-      '<div class="notice">' + ic('bulb') + '<div>Agar Drive admin tidak penuh, sekolah bisa membuat spreadsheet kosong di Drive sekolah sendiri, lalu <b>Bagikan</b> sebagai <b>Editor</b> ke <b>' + h(d.email || 'akun pemilik aplikasi') + '</b> (jangan "Siapa saja yang memiliki link"). Tempel link-nya di sini.</div></div>',
+      '<div class="field"><label class="lb">Folder Drive penyimpanan sekolah (opsional)</label><input class="inp" id="skF" placeholder="https://drive.google.com/drive/folders/..."><div class="hint">' +
+        (s.folder ? 'Sekarang: <a href="' + h(s.folder) + '" target="_blank" rel="noopener">buka folder</a> ' + (s.bersama ? '<span class="badge g">Drive Bersama</span>' : '<span class="badge n">Drive admin / folder biasa</span>') + '. Isi hanya bila ingin mengganti. ' : '') +
+        'Tempat cadangan harian, arsip semester, dan dokumen rapor sekolah ini. Pakai <b>Drive Bersama</b> akun belajar.id sekolah agar tidak memakai kuota Drive admin.</div></div>' +
+      '<div class="notice">' + ic('bulb') + '<div>Agar Drive admin tidak penuh, sekolah bisa membuat spreadsheet kosong di Drive sekolah sendiri, lalu <b>Bagikan</b> sebagai <b>Editor</b> ke <b>' + h(d.email || 'akun pemilik aplikasi') + '</b> (jangan "Siapa saja yang memiliki link"). Untuk folder penyimpanan, sekolah membuat <b>Drive Bersama</b> di akun belajar.id, lalu menambahkan email itu sebagai <b>Pengelola konten</b>. Tempel link-nya di sini.</div></div>',
       onOpen: function (m) { if (baru) $('#skJ', m).onchange = function () { $('#skUw', m).classList.toggle('hidden', this.value !== 'ada'); }; },
       buttons: [{ t: 'Batal', cls: 'sec' }, { t: ic('save') + 'Simpan', fn: function (c, m) {
         const p = { id: s.id || '', npsn: $('#skN', m).value, nama: $('#skM', m).value, aktif: $('#skA', m).value };
         if (baru && $('#skJ', m).value === 'ada') { p.ss_url = $('#skU', m).value.trim(); if (!p.ss_url) { toast('Tempel link spreadsheet.', 'err'); return; } }
         if (!baru && $('#skU2', m).value.trim()) p.ss_url = $('#skU2', m).value.trim();
+        if ($('#skF', m).value.trim()) p.folder_url = $('#skF', m).value.trim();
         call('superSimpanSekolah', p).then(function (r) { c(); toast(r.pesan || 'Data sekolah tersimpan.', 'ok'); ulang(); }).catch(gagal);
       } }] });
   };
