@@ -1,2 +1,2 @@
-// Tempel URL Web App Apps Script SIPANDA di antara tanda kutip (berakhiran /exec).
-window.SIPANDA_API = 'https://script.google.com/macros/s/GANTI_DENGAN_ID_DEPLOYMENT/exec';
+// URL Web App Apps Script SIPANDA (berakhiran /exec).
+window.SIPANDA_API = 'https://script.google.com/macros/s/AKfycbxXoSGFVljGO1knsbZ0Q03JhM07v3klgCKFjlgqC4ATheNpPw_AotacEeBG9ULz9625/exec';
