@@ -2724,12 +2724,15 @@ async function kembaliSuper() {
     '.pdt{font-size:11px;color:var(--muted2);text-align:center;padding:0 10px 8px;background:#fff}' +
     '@media (max-width:760px){#pdBtn{bottom:80px;right:10px;width:72px;height:72px}#pdBox{right:12px;left:12px;width:auto;bottom:150px;height:auto;top:70px;max-height:none}}' +
     'body.ld-on #pdBtn,body.ld-on #pdBox{visibility:hidden}' +
+    '#pdBtn.off,#pdBox.off{display:none!important}#pdBtn{touch-action:none;user-select:none;-webkit-user-select:none}' +
+    '#pdBtn.geser{animation:none;cursor:grabbing;transform:scale(1.08)}#pdBtn.geser .lbl{opacity:0}' +
+    '#pdBtn.kiri .lbl{right:auto;left:82px}' +
     '@media print{#pdBtn,#pdBox{display:none!important}}';
   document.head.appendChild(css);
 
   const btn = document.createElement('button');
   btn.id = 'pdBtn'; btn.type = 'button'; btn.setAttribute('aria-label', 'Tanya SIPANDA');
-  btn.innerHTML = '<span class="dot"></span><span class="lbl">Tanya SIPANDA</span>';
+  btn.innerHTML = '<span class="dot"></span><span class="lbl">Tanya SIPANDA</span>'; btn.title = 'Klik untuk bertanya, tahan dan geser untuk memindahkan';
   document.body.appendChild(btn);
   let box = null;
 
@@ -2772,8 +2775,57 @@ async function kembaliSuper() {
     setTimeout(function () { const i = document.getElementById('pdIn'); if (i && window.innerWidth > 760) i.focus(); }, 50);
   }
   function tutup() { if (box) { box.remove(); box = null; } }
-  btn.onclick = buka;
+  btn.onclick = function (e) { if (baruDigeser) { baruDigeser = false; e.preventDefault(); return; } buka(); };
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && box) tutup(); });
+
+  /* Panda hanya tampil setelah pengguna masuk (bagian #app terlihat). */
+  function aturTampil() {
+    const app = document.getElementById('app');
+    const tampak = !!app && !app.classList.contains('hidden');
+    btn.classList.toggle('off', !tampak);
+    if (!tampak) tutup();
+  }
+  aturTampil();
+  try { new MutationObserver(aturTampil).observe(document.getElementById('app'), { attributes: true, attributeFilter: ['class'] }); } catch (e) { }
+
+  /* Panda bisa digeser; posisinya diingat di perangkat ini. */
+  let baruDigeser = false;
+  function batasi(x, y) {
+    const w = btn.offsetWidth || 80, h = btn.offsetHeight || 80;
+    return { x: Math.min(Math.max(4, x), window.innerWidth - w - 4), y: Math.min(Math.max(4, y), window.innerHeight - h - 4) };
+  }
+  function letak(x, y) {
+    const p = batasi(x, y);
+    btn.style.left = p.x + 'px'; btn.style.top = p.y + 'px'; btn.style.right = 'auto'; btn.style.bottom = 'auto';
+    btn.classList.toggle('kiri', p.x + (btn.offsetWidth || 80) / 2 < window.innerWidth / 2);
+    return p;
+  }
+  function pulihkanLetak() {
+    try {
+      const v = JSON.parse(localStorage.getItem('pd_letak') || 'null');
+      if (v && typeof v.rx === 'number') letak(v.rx * window.innerWidth, v.ry * window.innerHeight);
+    } catch (e) { }
+  }
+  pulihkanLetak();
+  window.addEventListener('resize', function () { if (btn.style.left) letak(parseFloat(btn.style.left), parseFloat(btn.style.top)); });
+  btn.addEventListener('pointerdown', function (e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    const r = btn.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top, x0 = e.clientX, y0 = e.clientY;
+    let geser = false;
+    function gerak(ev) {
+      if (!geser && Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 8) return;
+      if (!geser) { geser = true; btn.classList.add('geser'); try { btn.setPointerCapture(e.pointerId); } catch (er) { } }
+      ev.preventDefault();
+      letak(ev.clientX - dx, ev.clientY - dy);
+    }
+    function lepas() {
+      window.removeEventListener('pointermove', gerak); window.removeEventListener('pointerup', lepas); window.removeEventListener('pointercancel', lepas);
+      if (!geser) return;
+      btn.classList.remove('geser'); baruDigeser = true; setTimeout(function () { baruDigeser = false; }, 400);
+      try { localStorage.setItem('pd_letak', JSON.stringify({ rx: parseFloat(btn.style.left) / window.innerWidth, ry: parseFloat(btn.style.top) / window.innerHeight })); } catch (er) { }
+    }
+    window.addEventListener('pointermove', gerak, { passive: false }); window.addEventListener('pointerup', lepas); window.addEventListener('pointercancel', lepas);
+  });
   try { if (!sessionStorage.getItem('pd_sapa')) { btn.classList.add('sapa'); setTimeout(function () { btn.classList.remove('sapa'); }, 4000); sessionStorage.setItem('pd_sapa', '1'); } } catch (e) { }
   window.tanyaPanda = { cari: cari, tanya: function (t) { if (!box) buka(); tanya(t); } };
 })();
