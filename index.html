@@ -1334,11 +1334,12 @@ async function unduhTemplate(idKelas) {
   await muatXLSX();
   const kelola = kelasKelola();
   const r = kelola.filter(function (x) { return x.id === idKelas; })[0];
-  const isi = r ? S.siswa.filter(function (s) { return s.id_rombel === r.id; }) : [];
+  const namaRombel = {}; kelola.forEach(function (x) { namaRombel[x.id] = x.nama; });
+  const isi = S.siswa.filter(function (s) { return r ? s.id_rombel === r.id : !!namaRombel[s.id_rombel]; });
   const header = ['No'].concat(KOLOM_TEMPLATE.map(function (c) { return c.t; }));
   const data = isi.map(function (s, i) {
     return [i + 1].concat(KOLOM_TEMPLATE.map(function (c) {
-      if (c.k === 'kelas') return r.nama;
+      if (c.k === 'kelas') return namaRombel[s.id_rombel] || '';
       if (c.k === 'tgl_lahir') { const m = String(s.tgl_lahir || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? m[3] + '/' + m[2] + '/' + m[1] : (s.tgl_lahir || ''); }
       return s[c.k] || '';
     }));
@@ -1373,8 +1374,8 @@ async function unduhTemplate(idKelas) {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Data Siswa');
   XLSX.utils.book_append_sheet(wb, petunjuk, 'Petunjuk');
-  XLSX.writeFile(wb, 'Template Data Siswa' + (r ? ' - ' + r.nama : '') + '.xlsx');
-  toast('Template diunduh' + (isi.length ? ' berisi ' + isi.length + ' siswa ' + r.nama + ' untuk diperbarui.' : '.'), 'ok');
+  XLSX.writeFile(wb, 'Template Data Siswa' + (r ? ' - ' + r.nama : (kelola.length > 1 ? ' - Semua Kelas' : '')) + '.xlsx');
+  toast('Template diunduh' + (isi.length ? ' berisi ' + isi.length + ' siswa ' + (r ? r.nama : 'semua kelas') + ' untuk diperbarui.' : '.'), 'ok');
 }
 
 function nilaiSel(v) {
@@ -1387,8 +1388,10 @@ function unggahSiswa(idKelas, selesai) {
   let baris = [];
   const m = modal({
     title: 'Unggah Data Siswa dari Excel', size: 'xl', sticky: true,
-    body: '<div class="row2"><div class="field"><label class="lb">Kelas tujuan (jika kolom Kelas di file kosong)</label><select class="sel" id="uK">' +
-      opsi(kelola.map(function (r) { return { v: r.id, t: r.nama }; }), kelola.some(function (r) { return r.id === idKelas; }) ? idKelas : kelola[0].id) + '</select></div>' +
+    body: '<div class="row2"><div class="field"><label class="lb">Kelas tujuan</label><select class="sel" id="uK">' +
+      opsi((kelola.length > 1 ? [{ v: '', t: 'Semua kelas (ikuti kolom Kelas di file)' }] : []).concat(kelola.map(function (r) { return { v: r.id, t: r.nama }; })),
+        kelola.some(function (r) { return r.id === idKelas; }) ? idKelas : (kelola.length > 1 ? '' : kelola[0].id)) + '</select>' +
+      '<div class="hint" id="uKh"></div></div>' +
       '<div class="field"><label class="lb">File (.xlsx, .xls, atau .csv)</label><input type="file" id="uF" accept=".xlsx,.xls,.csv" class="hidden"><div class="drop" id="uD">' + ic('up') + '<div><b>Pilih file template</b> atau seret ke sini</div><div class="hint" id="uFn">Belum ada file</div></div></div></div>' +
       '<div id="uPrev"></div>',
     buttons: [{ t: 'Batal', cls: 'sec' }, { t: ic('up') + 'Impor Siswa', fn: async function (c, el) {
@@ -1406,7 +1409,14 @@ function unggahSiswa(idKelas, selesai) {
     } }]
   });
   const el = m.el;
+  let fileTerakhir = null;
+  const petunjukKelas = function () {
+    $('#uKh', el).innerHTML = $('#uK', el).value ? 'Dipakai bila kolom <b>Kelas</b> di file kosong. Baris yang kolom Kelas-nya terisi tetap masuk ke kelas itu.' : 'Setiap siswa masuk ke kelas sesuai kolom <b>Kelas</b> di file (contoh: Kelas 1 sampai Kelas 6). Baris dengan kolom Kelas kosong tidak ikut diimpor.';
+  };
+  petunjukKelas();
+  $('#uK', el).onchange = function () { petunjukKelas(); if (fileTerakhir) baca(fileTerakhir); };
   const baca = async function (file) {
+    fileTerakhir = file;
     $('#uFn', el).textContent = file.name;
     try {
       await muatXLSX();
@@ -1436,6 +1446,7 @@ function unggahSiswa(idKelas, selesai) {
         if (!/^[LP]/i.test(o.jk || '')) err.push('L/P kosong');
         if (o.nisn && o.nisn.length !== 10) err.push('NISN bukan 10 digit');
         if (o.kelas && !namaKelas[o.kelas.toLowerCase().replace(/\s+/g, '')]) err.push('kelas "' + o.kelas + '" tidak dikenal');
+        if (!o.kelas && !$('#uK', el).value) err.push('kolom Kelas kosong');
         o._err = err.join(', ');
         o._ada = (o.nisn && adaNisn[o.nisn]) || (o.nis && adaNis[o.nis]) ? 1 : 0;
         baris.push(o);
@@ -1448,7 +1459,7 @@ function unggahSiswa(idKelas, selesai) {
         '<div class="tbl-wrap" style="max-height:380px"><table class="tbl"><thead><tr><th class="c">Baris</th><th>Status</th><th>NISN</th><th>Nama</th><th class="c">L/P</th><th>Tempat, Tgl Lahir</th><th>Kelas</th></tr></thead><tbody>' +
         baris.map(function (b) {
           return '<tr><td class="c">' + b._baris + '</td><td>' + (b._err ? '<span class="badge r">' + h(b._err) + '</span>' : (b._ada ? '<span class="badge o">Perbarui</span>' : '<span class="badge g">Baru</span>')) + '</td><td>' + h(b.nisn) + '</td><td><b>' + h(b.nama) + '</b></td><td class="c">' + h(b.jk) + '</td><td>' +
-            h([b.tempat_lahir, b.tgl_lahir].filter(Boolean).join(', ')) + '</td><td>' + h(b.kelas || '(kelas tujuan)') + '</td></tr>';
+            h([b.tempat_lahir, b.tgl_lahir].filter(Boolean).join(', ')) + '</td><td>' + h(b.kelas || ($('#uK', el).value ? $('#uK', el).selectedOptions[0].textContent : '–')) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     } catch (e) { $('#uPrev', el).innerHTML = '<div class="notice r">' + ic('alert') + '<div>' + h(e.message) + '</div></div>'; baris = []; }
   };
