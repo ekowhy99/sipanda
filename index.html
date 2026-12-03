@@ -2391,7 +2391,11 @@ function pMapel(t, ulang) {
 
 async function pPengguna(t, ulang) {
   const list = await call('listPengguna', {}, { silent: true });
-  t.innerHTML = '<div class="toolbar"><span class="hint grow">Satu akun untuk satu orang. Wali kelas cukup berperan Guru, lalu dipilih sebagai wali di tab Kelas &amp; Wali.</span><button class="btn" id="add">' + ic('plus') + 'Tambah Pengguna</button></div>' +
+  const sa = !!(S.boot.user && S.boot.user.super), boleh = sa || S.boot.tambahAkun !== false;
+  t.innerHTML = '<div class="toolbar"><span class="hint grow">Satu akun untuk satu orang. Wali kelas cukup berperan Guru, lalu dipilih sebagai wali di tab Kelas &amp; Wali.</span>' +
+    (sa ? '<button class="btn sec" id="akTpl">' + ic('down') + 'Unduh Template Akun</button><button class="btn sec" id="akUp">' + ic('up') + 'Impor Akun dari Excel</button>' : '') +
+    (boleh ? '<button class="btn" id="add">' + ic('plus') + 'Tambah Pengguna</button>' : '') + '</div>' +
+    (boleh ? '' : '<div class="notice">' + ic('alert') + '<div>Penambahan akun baru di sekolah ini diatur oleh <b>Super Admin</b>. Anda tetap bisa mengedit, menonaktifkan, dan mereset sandi akun yang ada.</div></div>') +
     '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nama</th><th>NIP</th><th>Nama Pengguna</th><th>Peran</th><th class="c">Aktif</th><th class="c">Aksi</th></tr></thead><tbody>' +
     list.map(function (u) { return '<tr><td><b>' + h(u.nama) + '</b></td><td>' + h(u.nip || '–') + '</td><td><code>' + h(u.username) + '</code></td><td>' + h(peranLabel(u.peran)) + '</td><td class="c">' + (u.aktif === 'Ya' ? '<span class="badge g">Ya</span>' : '<span class="badge n">Tidak</span>') + '</td>' +
       '<td><div class="acts"><button class="btn icon blue" title="Edit" data-ed="' + u.id + '">' + ic('edit') + '</button><button class="btn icon grey" title="Reset sandi" data-rs="' + u.id + '">' + ic('key') + '</button><button class="btn icon redl" title="Hapus" data-del="' + u.id + '">' + ic('trash') + '</button></div></td></tr>'; }).join('') +
@@ -2409,7 +2413,11 @@ async function pPengguna(t, ulang) {
           .then(function () { c(); return call('bootstrap', {}, { silent: true }); }).then(function (b) { segarkanBoot(b); ulang(); if (sandi) modal({ title: 'Akun dibuat', body: '<p>Berikan informasi masuk ini kepada pengguna:</p><div class="notice b"><div>Nama pengguna: <b>' + h(uname) + '</b><br>Kata sandi: <b>' + h(sandi) + '</b></div></div>', buttons: [{ t: 'Tutup' }] }); else toast('Pengguna tersimpan.', 'ok'); }).catch(gagal);
       } }] });
   };
-  $('#add', t).onclick = function () { form(); };
+  if (boleh) $('#add', t).onclick = function () { form(); };
+  if (sa) {
+    $('#akTpl', t).onclick = function () { unduhTemplateAkun(list).catch(gagal); };
+    $('#akUp', t).onclick = function () { imporAkun(ulang); };
+  }
   $$('[data-ed]', t).forEach(function (b) { b.onclick = function () { form(list.filter(function (u) { return u.id === b.dataset.ed; })[0]); }; });
   $$('[data-rs]', t).forEach(function (b) {
     b.onclick = function () {
@@ -2420,6 +2428,134 @@ async function pPengguna(t, ulang) {
     };
   });
   $$('[data-del]', t).forEach(function (b) { b.onclick = async function () { if (!(await konfirmasi('Hapus pengguna', 'Hapus akun ini? Penugasannya ikut terhapus.', 'Hapus', 'red'))) return; call('hapusPengguna', { id: b.dataset.del }).then(function () { return call('bootstrap', {}, { silent: true }); }).then(function (x) { segarkanBoot(x); ulang(); }).catch(gagal); }; });
+}
+
+/* ---------- Impor akun pengguna dari Excel (khusus Super Admin) ---------- */
+const KOLOM_AKUN = [
+  { k: 'nama', t: 'Nama Lengkap (dengan gelar)', w: 34 }, { k: 'nip', t: 'NIP', w: 22 }, { k: 'username', t: 'Nama Pengguna', w: 20 },
+  { k: 'peran', t: 'Peran (Guru/Kepala Sekolah/Admin)', w: 30 }, { k: 'sandi', t: 'Kata Sandi Awal', w: 18 }, { k: 'aktif', t: 'Aktif (Ya/Tidak)', w: 16 }
+];
+function kunciKolomAkun(teks) {
+  const n = String(teks || '').toLowerCase().replace(/[^a-z]/g, '');
+  if (/^nama(lengkap|guru|pegawai)?(dengangelar)?$/.test(n)) return 'nama';
+  if (n === 'nip' || n === 'nuptk' || n === 'nipnuptk') return 'nip';
+  if (/^(namapengguna|username|akun|user)/.test(n)) return 'username';
+  if (/^(peran|role|jabatan)/.test(n)) return 'peran';
+  if (/^(katasandi|sandi|password)/.test(n)) return 'sandi';
+  if (/^(aktif|status)/.test(n)) return 'aktif';
+  return '';
+}
+async function unduhTemplateAkun(list) {
+  await muatXLSX();
+  const peranT = { guru: 'Guru', kepsek: 'Kepala Sekolah', admin: 'Admin' };
+  const header = ['No'].concat(KOLOM_AKUN.map(function (c) { return c.t; }));
+  const data = (list || []).map(function (u, i) { return [i + 1, u.nama, u.nip || '', u.username, peranT[u.peran] || 'Guru', '', u.aktif || 'Ya']; });
+  const ws = XLSX.utils.aoa_to_sheet([header].concat(data));
+  for (let i = 1; i <= Math.max(data.length, 100); i++) {
+    [2, 3, 5].forEach(function (c) { const ref = XLSX.utils.encode_cell({ r: i, c: c }); const cell = ws[ref] || (ws[ref] = { t: 's', v: '' }); cell.t = 's'; cell.v = String(cell.v == null ? '' : cell.v); cell.z = '@'; });
+  }
+  ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(data.length, 100), c: header.length - 1 } });
+  ws['!cols'] = [{ wch: 5 }].concat(KOLOM_AKUN.map(function (c) { return { wch: c.w }; }));
+  const pt = XLSX.utils.aoa_to_sheet([
+    ['PETUNJUK TEMPLATE AKUN PENGGUNA - SIPANDA (khusus Super Admin)'], [''],
+    ['1. Satu baris untuk satu orang. Jangan mengubah judul kolom di baris pertama.'],
+    ['2. Nama Pengguna 3-30 karakter: huruf kecil, angka, titik, garis bawah, atau tanda minus, tanpa spasi. Harus unik di semua sekolah.'],
+    ['3. Peran: Guru, Kepala Sekolah, atau Admin. Wali kelas cukup berperan Guru.'],
+    ['4. Kata Sandi Awal minimal 6 karakter. Kosongkan agar dibuat otomatis untuk akun baru.'],
+    ['5. Baris dengan Nama Pengguna yang sudah ada akan DIPERBARUI (nama, NIP, peran, aktif). Kata sandi hanya diganti bila kolomnya diisi.'],
+    ['6. Aktif: Ya atau Tidak.'],
+    ['7. Setelah diimpor, unduh daftar akun beserta sandinya lalu bagikan kepada masing-masing guru.'],
+    [''], ['Contoh baris:'], header.slice(1), ['Eko Wahyudi, S.Pd.SD', '198501012010011001', 'eko.wahyudi', 'Guru', 'grogol123', 'Ya']
+  ]);
+  pt['!cols'] = [{ wch: 110 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Akun');
+  XLSX.utils.book_append_sheet(wb, pt, 'Petunjuk');
+  XLSX.writeFile(wb, 'Template Akun Pengguna - ' + ((S.boot.setelan && S.boot.setelan.nama_sekolah) || 'Sekolah') + '.xlsx');
+  toast('Template akun diunduh' + (data.length ? ' berisi ' + data.length + ' akun yang ada.' : '.'), 'ok');
+}
+function imporAkun(selesai) {
+  let baris = [];
+  const m = modal({
+    title: 'Impor Akun dari Excel', size: 'xl', sticky: true,
+    body: '<div class="notice b">' + ic('bulb') + '<div>Gunakan <b>Unduh Template Akun</b> agar judul kolom sesuai. Nama pengguna yang sudah ada akan diperbarui, bukan ditambah ganda.</div></div>' +
+      '<div class="field"><label class="lb">File (.xlsx, .xls, atau .csv)</label><input type="file" id="akF" accept=".xlsx,.xls,.csv" class="hidden"><div class="drop" id="akD">' + ic('up') + '<div><b>Pilih file template akun</b> atau seret ke sini</div><div class="hint" id="akFn">Belum ada file</div></div></div>' +
+      '<div id="akPrev"></div>',
+    buttons: [{ t: 'Batal', cls: 'sec' }, { t: ic('up') + 'Impor Akun', fn: async function (c) {
+      const ok = baris.filter(function (b) { return !b._err; });
+      if (!ok.length) { toast('Tidak ada baris valid untuk diimpor.', 'err'); return; }
+      try {
+        const r = await call('imporPengguna', { rows: ok.map(function (b) { const o = {}; Object.keys(b).forEach(function (k) { if (k !== '_err' && k !== '_ada') o[k] = b[k]; }); return o; }) });
+        c();
+        try { segarkanBoot(await call('bootstrap', {}, { silent: true })); } catch (e) { }
+        if (selesai) selesai();
+        hasilImporAkun(r);
+      } catch (e) { gagal(e); }
+    } }]
+  });
+  const el = m.el;
+  const baca = async function (file) {
+    $('#akFn', el).textContent = file.name;
+    try {
+      await muatXLSX();
+      const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      const nm = wb.SheetNames.filter(function (n) { return /akun|pengguna/i.test(n); })[0] || wb.SheetNames[0];
+      const aoa = XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: false, defval: '' });
+      let hi = -1, peta = [];
+      for (let i = 0; i < Math.min(aoa.length, 15); i++) { const p = aoa[i].map(kunciKolomAkun); if (p.indexOf('nama') >= 0 && p.indexOf('username') >= 0) { hi = i; peta = p; break; } }
+      if (hi < 0) throw new Error('Kolom "Nama Lengkap" dan "Nama Pengguna" tidak ditemukan. Gunakan template dari aplikasi.');
+      const ada = {}; (await call('listPengguna', {}, { silent: true })).forEach(function (u) { ada[String(u.username).toLowerCase()] = 1; });
+      const dobel = {};
+      baris = [];
+      for (let i = hi + 1; i < aoa.length; i++) {
+        const o = { _baris: i + 1 };
+        peta.forEach(function (k, j) { if (k) o[k] = String(aoa[i][j] == null ? '' : aoa[i][j]).trim(); });
+        if (!o.nama && !o.username) continue;
+        if (/^contoh/i.test(o.nama || '')) continue;
+        o.username = String(o.username || '').toLowerCase();
+        const err = [];
+        if (!o.nama) err.push('nama kosong');
+        if (!/^[a-z0-9._-]{3,30}$/.test(o.username)) err.push('nama pengguna tidak valid');
+        if (dobel[o.username]) err.push('nama pengguna ganda'); dobel[o.username] = 1;
+        const pr = String(o.peran || 'guru').toLowerCase().replace(/[^a-z]/g, '');
+        if (['guru', 'gurukelas', 'gurumapel', 'wali', 'walikelas', 'kepsek', 'kepalasekolah', 'admin', 'operator', 'adminoperator'].indexOf(pr) < 0) err.push('peran tidak dikenal');
+        if (o.sandi && o.sandi.length < 6) err.push('sandi kurang dari 6');
+        o._err = err.join(', ');
+        o._ada = ada[o.username] ? 1 : 0;
+        baris.push(o);
+      }
+      baris.sort(function (a, b) { return (b._err ? 1 : 0) - (a._err ? 1 : 0) || a._baris - b._baris; });
+      const nOk = baris.filter(function (b) { return !b._err; }).length;
+      $('#akPrev', el).innerHTML = '<div class="notice ' + (nOk === baris.length ? 'b' : 'r') + '">' + ic(nOk === baris.length ? 'check' : 'alert') + '<div>' + baris.length + ' baris terbaca: <b>' +
+        baris.filter(function (b) { return !b._err && !b._ada; }).length + ' baru</b>, <b>' + baris.filter(function (b) { return !b._err && b._ada; }).length + ' diperbarui</b>' +
+        (nOk < baris.length ? ', <b>' + (baris.length - nOk) + ' bermasalah</b> (tidak ikut diimpor)' : '') + '.</div></div>' +
+        '<div class="tbl-wrap" style="max-height:380px"><table class="tbl"><thead><tr><th class="c">Baris</th><th>Status</th><th>Nama</th><th>NIP</th><th>Nama Pengguna</th><th>Peran</th><th>Sandi</th><th class="c">Aktif</th></tr></thead><tbody>' +
+        baris.map(function (b) {
+          return '<tr><td class="c">' + b._baris + '</td><td>' + (b._err ? '<span class="badge r">' + h(b._err) + '</span>' : (b._ada ? '<span class="badge o">Perbarui</span>' : '<span class="badge g">Baru</span>')) + '</td><td><b>' + h(b.nama || '') + '</b></td><td>' + h(b.nip || '–') + '</td><td><code>' + h(b.username) + '</code></td><td>' + h(b.peran || 'Guru') + '</td><td>' +
+            (b.sandi ? 'diisi' : (b._ada ? 'tetap' : 'otomatis')) + '</td><td class="c">' + h(b.aktif || 'Ya') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    } catch (e) { $('#akPrev', el).innerHTML = '<div class="notice r">' + ic('alert') + '<div>' + h(e.message) + '</div></div>'; baris = []; }
+  };
+  $('#akD', el).onclick = function () { $('#akF', el).click(); };
+  $('#akF', el).onchange = function () { if (this.files[0]) baca(this.files[0]); };
+  $('#akD', el).ondragover = function (e) { e.preventDefault(); };
+  $('#akD', el).ondrop = function (e) { e.preventDefault(); if (e.dataTransfer.files[0]) baca(e.dataTransfer.files[0]); };
+}
+function hasilImporAkun(r) {
+  const akun = r.akun || [];
+  modal({ title: 'Hasil Impor Akun', size: akun.length ? 'lg' : '', body:
+    '<div class="notice g">' + ic('check') + '<div><b>' + r.baru + '</b> akun baru dibuat, <b>' + r.ubah + '</b> akun diperbarui.</div></div>' +
+    (r.gagal.length ? '<div class="notice r">' + ic('alert') + '<div><b>' + r.gagal.length + ' baris gagal:</b><br>' + r.gagal.map(function (g) { return 'Baris ' + g.baris + ' ' + h(g.nama) + ': ' + h(g.pesan); }).join('<br>') + '</div></div>' : '') +
+    (akun.length ? '<p class="hint">Simpan daftar ini sekarang. Kata sandi tidak bisa dilihat lagi setelah jendela ditutup.</p><div class="tbl-wrap" style="max-height:320px"><table class="tbl"><thead><tr><th>Nama</th><th>Nama Pengguna</th><th>Kata Sandi</th></tr></thead><tbody>' +
+      akun.map(function (a) { return '<tr><td>' + h(a.nama) + (a.ubah ? ' <span class="badge o">sandi diganti</span>' : '') + '</td><td><code>' + h(a.username) + '</code></td><td><code>' + h(a.sandi) + '</code></td></tr>'; }).join('') + '</tbody></table></div>' : ''),
+    buttons: (akun.length ? [{ t: ic('down') + 'Unduh Daftar Akun', cls: 'sec', fn: function () {
+      muatXLSX().then(function () {
+        const ws = XLSX.utils.aoa_to_sheet([['No', 'Nama', 'Nama Pengguna', 'Kata Sandi']].concat(akun.map(function (a, i) { return [i + 1, a.nama, a.username, a.sandi]; })));
+        ws['!cols'] = [{ wch: 5 }, { wch: 34 }, { wch: 20 }, { wch: 14 }];
+        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Akun');
+        XLSX.writeFile(wb, 'Daftar Akun SIPANDA - ' + ((S.boot.setelan && S.boot.setelan.nama_sekolah) || 'Sekolah') + '.xlsx');
+      }).catch(gagal);
+    } }] : []).concat([{ t: 'Tutup' }]) });
 }
 
 async function pTugas(t) {
@@ -2525,6 +2661,8 @@ async function vSuper(el) {
       '<div class="row2"><div class="field"><label class="lb">NPSN (8 digit)</label><input class="inp" id="skN" inputmode="numeric" maxlength="8" value="' + h(s.npsn || '') + '"></div>' +
       '<div class="field"><label class="lb">Status</label><select class="sel" id="skA">' + opsi([{ v: 'Ya', t: 'Aktif' }, { v: 'Tidak', t: 'Nonaktif' }], s.aktif) + '</select></div></div>' +
       '<div class="field"><label class="lb">Nama sekolah</label><input class="inp" id="skM" value="' + h(s.nama || '') + '" placeholder="SD Negeri ..."></div>' +
+      '<div class="field"><label class="lb">Admin sekolah boleh menambah akun pengguna</label><select class="sel" id="skT">' + opsi([{ v: 'Ya', t: 'Aktif (admin bisa menambah akun)' }, { v: 'Tidak', t: 'Nonaktif (hanya Super Admin yang menambah akun)' }], s.admin_tambah || 'Ya') + '</select>' +
+        '<div class="hint">Bila nonaktif, admin sekolah tetap bisa mengedit, menonaktifkan, dan mereset sandi akun yang ada.</div></div>' +
       (baru ? '<div class="field"><label class="lb">Spreadsheet data</label><select class="sel" id="skJ">' + opsi([{ v: 'baru', t: 'Buat spreadsheet baru otomatis' }, { v: 'ada', t: 'Pakai spreadsheet milik sekolah (tempel link)' }], 'baru') + '</select></div>' +
         '<div class="field hidden" id="skUw"><label class="lb">Link spreadsheet</label><input class="inp" id="skU" placeholder="https://docs.google.com/spreadsheets/d/..."><div class="hint">Boleh spreadsheet kosong; sheet SIPANDA dibuat otomatis.</div></div>' +
         '<div class="notice b">' + ic('bulb') + '<div>Sekolah baru mendapat akun admin dengan nama pengguna <b>NPSN sekolah</b> dan sandi <b>24434</b>. Minta operator sekolah segera mengganti sandi.</div></div>' :
@@ -2535,7 +2673,7 @@ async function vSuper(el) {
       '<div class="notice">' + ic('bulb') + '<div>Agar Drive admin tidak penuh, sekolah bisa membuat spreadsheet kosong di Drive sekolah sendiri, lalu <b>Bagikan</b> sebagai <b>Editor</b> ke <b>' + h(d.email || 'akun pemilik aplikasi') + '</b> (jangan "Siapa saja yang memiliki link"). Untuk folder penyimpanan, sekolah membuat <b>Drive Bersama</b> dengan email milik sekolah, lalu menambahkan email itu sebagai <b>Pengelola konten</b>. Tempel link-nya di sini.</div></div>',
       onOpen: function (m) { if (baru) $('#skJ', m).onchange = function () { $('#skUw', m).classList.toggle('hidden', this.value !== 'ada'); }; },
       buttons: [{ t: 'Batal', cls: 'sec' }, { t: ic('save') + 'Simpan', fn: function (c, m) {
-        const p = { id: s.id || '', npsn: $('#skN', m).value, nama: $('#skM', m).value, aktif: $('#skA', m).value };
+        const p = { id: s.id || '', npsn: $('#skN', m).value, nama: $('#skM', m).value, aktif: $('#skA', m).value, admin_tambah: $('#skT', m).value };
         if (baru && $('#skJ', m).value === 'ada') { p.ss_url = $('#skU', m).value.trim(); if (!p.ss_url) { toast('Tempel link spreadsheet.', 'err'); return; } }
         if (!baru && $('#skU2', m).value.trim()) p.ss_url = $('#skU2', m).value.trim();
         if ($('#skF', m).value.trim()) p.folder_url = $('#skF', m).value.trim();
