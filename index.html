@@ -500,6 +500,7 @@ html[data-tema="pink"] .lg-hero{background:linear-gradient(180deg,#f9a8d4 0%,#fb
 html[data-tema="pink"] .lg-hero::after{background:linear-gradient(180deg,rgba(91,18,64,0) 0%,rgba(91,18,64,.55) 100%)}
 html[data-tema="pink"] #busy{background:radial-gradient(circle at 50% 38%,rgba(244,114,182,.80) 0,rgba(190,24,93,.84) 40%,rgba(80,10,50,.90) 100%)}
 html[data-tema="pink"] .bnav{box-shadow:0 -6px 20px rgba(120,20,80,.08)}
+.tpl-list{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}.tpl-row{display:grid;grid-template-columns:52px 1fr auto;gap:6px;align-items:start;position:relative}.tpl-no{font-size:12px;font-weight:700;color:var(--muted,#6b7a90);padding-top:11px}.tpl-in{resize:none!important;min-height:42px!important;overflow:hidden;line-height:1.4;padding-top:9px;padding-bottom:9px}.tpl-act{display:flex;gap:4px;padding-top:3px}.tpl-act .btn.icon{width:32px;height:32px}.tpl-tag{grid-column:2/3;font-size:11px;color:#b45309;margin-top:-2px}@media (max-width:760px){.tpl-row{grid-template-columns:40px 1fr}.tpl-act{grid-column:2/3;justify-content:flex-end;padding-top:0}}
 </style>
 <script src="config.js"></script>
 <script>try{var _t=localStorage.getItem('sipanda_tema');if(_t==='pink')document.documentElement.setAttribute('data-tema','pink');}catch(e){}</script>
@@ -624,6 +625,8 @@ const ICONS = {
   doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6M9 15h6"/>',
   save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
   menu: '<path d="M3 12h18M3 6h18M3 18h18"/>',
+  naik: '<path d="M6 15l6-6 6 6"/>',
+  turun: '<path d="M6 9l6 6 6-6"/>',
   x: '<path d="M18 6L6 18M6 6l12 12"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
   key: '<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>',
@@ -1711,26 +1714,100 @@ function modalDeskripsi(id, selesai) {
 
 function formTPLM(t, muatUlang) {
   const n = S.n, d = n.d, bisa = n.bisa, r = rombel(n.rombel);
-  t.innerHTML = '<div class="notice b">' + ic('bulb') + '<div>Tulis satu TP atau satu lingkup materi per baris. Daftar ini berlaku untuk semua kelas tingkat <b>' + h(r.tingkat) + '</b> pada mapel <b>' + h(mapel(n.mapel).nama) + '</b>, semester ' + smtLabel(S.boot.setelan.semester) + '. Mengubah teks TP yang sudah dinilai akan mengosongkan isian formatif TP tersebut.</div></div>' +
-    '<div class="row2"><div class="field"><label class="lb">Tujuan Pembelajaran (maks. 25) <span id="tpN"></span></label><textarea class="inp" id="tpT" style="min-height:300px"' + (bisa ? '' : ' disabled') + '>' + h(d.tp.map(function (x) { return x.teks; }).join('\n')) + '</textarea></div>' +
-    '<div class="field"><label class="lb">Lingkup Materi / kolom sumatif (maks. 10) <span id="lmN"></span></label><textarea class="inp" id="lmT" style="min-height:300px"' + (bisa ? '' : ' disabled') + '>' + h(d.lm.map(function (x) { return x.nama; }).join('\n')) + '</textarea></div></div>' +
-    (bisa ? '<div style="display:flex;justify-content:flex-end"><button class="btn" id="tpS">' + ic('save') + 'Simpan TP &amp; Lingkup Materi</button></div>' : '');
-  const baris = function (id) { return $(id, t).value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean); };
-  const hit = function () { $('#tpN', t).textContent = '(' + baris('#tpT').length + ')'; $('#lmN', t).textContent = '(' + baris('#lmT').length + ')'; };
-  $('#tpT', t).oninput = hit; $('#lmT', t).oninput = hit; hit();
-  if (!bisa) return;
-  $('#tpS', t).onclick = async function () {
-    const tp = baris('#tpT'), lm = baris('#lmT');
-    if (tp.length > 25 || lm.length > 10) { toast('Jumlah TP maksimal 25 dan lingkup materi maksimal 10.', 'err'); return; }
-    const pakai = {};
-    const idTP = function (teks) { const x = d.tp.filter(function (a) { return a.teks === teks && !pakai[a.id]; })[0]; if (x) { pakai[x.id] = 1; return x.id; } return ''; };
-    const idLM = function (nm) { const x = d.lm.filter(function (a) { return a.nama === nm && !pakai[a.id]; })[0]; if (x) { pakai[x.id] = 1; return x.id; } return ''; };
+  const MAKS = { tp: 25, lm: 10 };
+  const st = {
+    tp: d.tp.map(function (x) { return { id: x.id, teks: x.teks }; }),
+    lm: d.lm.map(function (x) { return { id: x.id, teks: x.nama }; }),
+    tempel: false, ubah: false
+  };
+  const posLM = {}; d.lm.forEach(function (x, i) { posLM[x.id] = i; });
+  const isi = function (v) { return v !== '' && v !== null && v !== undefined; };
+  // jumlah siswa (kelas ini) yang sudah punya nilai untuk TP / LM tertentu
+  const dipakai = function (jenis, id) {
+    if (!id) return 0;
+    let c = 0;
+    if (jenis === 'tp') Object.keys(d.formatif || {}).forEach(function (k) { const f = d.formatif[k]; if (f && f.data && isi(f.data[id])) c++; });
+    else if (posLM[id] !== undefined) Object.keys(d.sumatif || {}).forEach(function (k) { const v = d.sumatif[k]; if (v && v.lm && isi(v.lm[posLM[id]])) c++; });
+    return c;
+  };
+  const judul = { tp: 'Tujuan Pembelajaran', lm: 'Lingkup Materi / kolom sumatif' };
+  const label = { tp: 'TP', lm: 'LM' };
+  const daftarHTML = function (j) {
+    const L = st[j];
+    if (st.tempel) return '<textarea class="inp" data-tempel="' + j + '" style="min-height:320px" placeholder="Satu ' + (j === 'tp' ? 'TP' : 'lingkup materi') + ' per baris">' + h(L.map(function (x) { return x.teks; }).join('\n')) + '</textarea>';
+    return '<div class="tpl-list">' + (L.length ? L.map(function (x, i) {
+      const n2 = dipakai(j, x.id);
+      return '<div class="tpl-row" data-j="' + j + '" data-i="' + i + '"><span class="tpl-no">' + label[j] + ' ' + (i + 1) + '</span>' +
+        '<textarea class="inp tpl-in" rows="1" data-j="' + j + '" data-i="' + i + '"' + (bisa ? '' : ' disabled') + ' placeholder="Tulis ' + (j === 'tp' ? 'tujuan pembelajaran' : 'lingkup materi') + '…">' + h(x.teks) + '</textarea>' +
+        (bisa ? '<div class="tpl-act"><button type="button" class="btn icon sec sm" title="Naik" data-up="' + j + ':' + i + '"' + (i === 0 ? ' disabled' : '') + '>' + ic('naik') + '</button>' +
+          '<button type="button" class="btn icon sec sm" title="Turun" data-dn="' + j + ':' + i + '"' + (i === L.length - 1 ? ' disabled' : '') + '>' + ic('turun') + '</button>' +
+          '<button type="button" class="btn icon redl sm" title="Hapus" data-hp="' + j + ':' + i + '">' + ic('trash') + '</button></div>' : '') +
+        (n2 ? '<span class="tpl-tag" title="Sudah ada nilai">' + n2 + ' siswa dinilai</span>' : '') + '</div>';
+    }).join('') : '<div class="hint" style="padding:10px 2px">Belum ada ' + (j === 'tp' ? 'TP' : 'lingkup materi') + '.</div>') + '</div>' +
+      (bisa ? '<button type="button" class="btn sec sm tpl-add" data-add="' + j + '"' + (L.length >= MAKS[j] ? ' disabled' : '') + '>' + ic('plus') + 'Tambah ' + (j === 'tp' ? 'TP' : 'Lingkup Materi') + '</button>' : '');
+  };
+  const ambilTempel = function () {
+    ['tp', 'lm'].forEach(function (j) {
+      const ta = $('[data-tempel="' + j + '"]', t); if (!ta) return;
+      const lama = st[j].slice(), pakai = {};
+      st[j] = ta.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).map(function (teks) {
+        const cocok = lama.filter(function (a) { return a.id && a.teks === teks && !pakai[a.id]; })[0];
+        if (cocok) { pakai[cocok.id] = 1; return { id: cocok.id, teks: teks }; }
+        return { id: '', teks: teks };
+      });
+    });
+  };
+  const render = function () {
+    t.innerHTML = '<div class="notice b">' + ic('bulb') + '<div>Daftar ini berlaku untuk semua kelas tingkat <b>' + h(r.tingkat) + '</b> pada mapel <b>' + h(mapel(n.mapel).nama) + '</b>, semester ' + smtLabel(S.boot.setelan.semester) + '. ' +
+      'Urutan lingkup materi menentukan urutan kolom nilai sumatif. Memperbaiki teks atau mengubah urutan tidak menghapus nilai; menghapus baris yang sudah dinilai akan menghapus nilainya.</div></div>' +
+      (bisa ? '<div class="toolbar" style="margin:-4px 0 6px"><span class="grow"></span><button type="button" class="btn sec sm" id="tpMode">' + ic(st.tempel ? 'menu' : 'edit') + (st.tempel ? 'Kembali ke daftar' : 'Mode tempel teks') + '</button></div>' : '') +
+      '<div class="row2">' + ['tp', 'lm'].map(function (j) {
+        return '<div class="field"><label class="lb">' + judul[j] + ' <span class="hint">(' + st[j].filter(function (x) { return x.teks.trim(); }).length + ' dari maks. ' + MAKS[j] + ')</span></label>' + daftarHTML(j) + '</div>';
+      }).join('') + '</div>' +
+      (bisa ? '<div style="display:flex;justify-content:flex-end;gap:8px;align-items:center"><span class="hint" id="tpInfo">' + (st.ubah ? 'Ada perubahan yang belum disimpan.' : '') + '</span><button class="btn" id="tpS">' + ic('save') + 'Simpan TP &amp; Lingkup Materi</button></div>' : '');
+    $$('.tpl-in', t).forEach(function (ta) {
+      const tinggi = function () { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; };
+      tinggi();
+      ta.oninput = function () { st[ta.dataset.j][+ta.dataset.i].teks = ta.value.replace(/\n+/g, ' '); tinggi(); tandai(); };
+      ta.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); const j = ta.dataset.j; if (+ta.dataset.i === st[j].length - 1 && st[j].length < MAKS[j]) tambah(j); } };
+    });
+    $$('[data-tempel]', t).forEach(function (ta) { ta.oninput = tandai; });
+    if (!bisa) return;
+    $('#tpMode', t).onclick = function () { if (st.tempel) ambilTempel(); st.tempel = !st.tempel; render(); };
+    $$('[data-add]', t).forEach(function (b) { b.onclick = function () { tambah(b.dataset.add); }; });
+    $$('[data-up],[data-dn]', t).forEach(function (b) {
+      b.onclick = function () {
+        const v = (b.dataset.up || b.dataset.dn).split(':'), j = v[0], i = +v[1], k = b.dataset.up ? i - 1 : i + 1;
+        const L = st[j]; const tmp = L[i]; L[i] = L[k]; L[k] = tmp; st.ubah = true; render();
+      };
+    });
+    $$('[data-hp]', t).forEach(function (b) {
+      b.onclick = async function () {
+        const v = b.dataset.hp.split(':'), j = v[0], i = +v[1], x = st[j][i], c = dipakai(j, x.id);
+        if (c && !(await konfirmasi('Hapus ' + (j === 'tp' ? 'TP' : 'lingkup materi'), '<b>' + h(x.teks) + '</b><br><br>' + (j === 'tp' ? 'TP ini sudah dinilai (formatif)' : 'Kolom sumatif ini sudah berisi nilai') + ' pada <b>' + c + ' siswa</b> di kelas ini. Nilai tersebut akan ikut terhapus setelah disimpan. Tetap hapus?', 'Hapus', 'red'))) return;
+        st[j].splice(i, 1); st.ubah = true; render();
+      };
+    });
+    $('#tpS', t).onclick = simpan;
+  };
+  const tandai = function () { st.ubah = true; const e = $('#tpInfo', t); if (e) e.textContent = 'Ada perubahan yang belum disimpan.'; };
+  const tambah = function (j) {
+    if (st[j].length >= MAKS[j]) { toast('Maksimal ' + MAKS[j] + (j === 'tp' ? ' TP.' : ' lingkup materi.'), 'err'); return; }
+    st[j].push({ id: '', teks: '' }); st.ubah = true; render();
+    const L = $$('.tpl-in[data-j="' + j + '"]', t); if (L.length) L[L.length - 1].focus();
+  };
+  const simpan = async function () {
+    if (st.tempel) ambilTempel();
+    const tp = st.tp.filter(function (x) { return x.teks.trim(); }), lm = st.lm.filter(function (x) { return x.teks.trim(); });
+    if (tp.length > MAKS.tp || lm.length > MAKS.lm) { toast('Jumlah TP maksimal 25 dan lingkup materi maksimal 10.', 'err'); return; }
     try {
-      await call('simpanTPLM', { id_rombel: n.rombel, id_mapel: n.mapel, tp: tp.map(function (x) { return { id: idTP(x), teks: x }; }), lm: lm.map(function (x) { return { id: idLM(x), nama: x }; }) });
+      await simpanTertunda();
+      await call('simpanTPLM', { id_rombel: n.rombel, id_mapel: n.mapel, tp: tp.map(function (x) { return { id: x.id, teks: x.teks.trim() }; }), lm: lm.map(function (x) { return { id: x.id, nama: x.teks.trim() }; }) });
       toast('TP dan lingkup materi tersimpan.', 'ok');
       muatUlang();
     } catch (e) { gagal(e); }
   };
+  render();
 }
 </script>
 <script>
@@ -2788,7 +2865,7 @@ async function kembaliSuper() {
     { q: 'Mengisi formatif dan deskripsi', k: ['formatif', 'deskripsi', 'capaian', 'centang', 'bimbingan', 'tanda b'],
       a: 'Di <b>Penilaian</b>, buka tab <b>Formatif &amp; Deskripsi</b>. Tandai <b>✓</b> pada TP yang sudah dikuasai dan <b>B</b> pada TP yang perlu bimbingan. SIPANDA menyusun kalimat deskripsi rapor secara otomatis dari tanda itu.' },
     { q: 'Mengisi TP dan lingkup materi', k: ['tp', 'tujuan pembelajaran', 'lingkup materi', 'materi', 'tplm'],
-      a: 'Guru: di <b>Penilaian</b> buka tab <b>TP &amp; Lingkup Materi</b>, tulis satu TP per baris, lalu Simpan. Admin bisa mengunggah TP semua kelas sekaligus di <b>Pengaturan › TP &amp; Lingkup Materi</b> memakai template Excel.' },
+      a: 'Guru: di <b>Penilaian</b> buka tab <b>TP &amp; Lingkup Materi</b>. Klik <b>+ Tambah TP</b> atau <b>+ Tambah Lingkup Materi</b>, pakai tombol panah untuk mengubah urutan dan tombol merah untuk menghapus, lalu Simpan. Untuk menempel banyak sekaligus pakai <b>Mode tempel teks</b>. Admin bisa mengunggah TP semua kelas sekaligus di <b>Pengaturan › TP &amp; Lingkup Materi</b> memakai template Excel.' },
     { q: 'Tandai selesai penilaian', k: ['tandai selesai', 'selesai', 'batalkan selesai', 'kunci nilai'],
       a: 'Setelah nilai satu mapel lengkap, klik <b>Tandai selesai</b> di halaman Penilaian. Wali kelas baru bisa mengajukan rapor bila semua mapel sudah ditandai selesai. Untuk mengubah lagi, klik <b>Batalkan selesai</b>.' },
     { q: 'Menambah data siswa', k: ['tambah siswa', 'data siswa', 'siswa baru', 'murid', 'peserta didik', 'edit siswa'],
